@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import fitz  # PyMuPDF
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 
 def check_bytes(a, b):
@@ -87,14 +87,42 @@ def check_text(orig, copy):
     return out
 
 
+DPI = 130
+
+
 def picture(page):
-    pix = page.get_pixmap(dpi=130)
+    pix = page.get_pixmap(dpi=DPI)
     return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
 
 
+def regions(mask, cell=10):
+    """Boxes (left, top, right, bottom) around each group of changed pixels, from the top of the page down."""
+    small = mask.reduce(cell).point(lambda v: 255 if v else 0).filter(ImageFilter.MaxFilter(3))
+    width, height = small.size
+    left = {i for i, v in enumerate(small.tobytes()) if v}
+    boxes = []
+    while left:
+        todo, group = [left.pop()], []
+        while todo:
+            i = todo.pop()
+            group.append(i)
+            x = i % width
+            near = [i - width, i + width] + [i - 1] * (x > 0) + [i + 1] * (x < width - 1)
+            for n in near:
+                if n in left:
+                    left.remove(n)
+                    todo.append(n)
+        xs, ys = [i % width for i in group], [i // width for i in group]
+        boxes.append((min(xs) * cell, min(ys) * cell, min((max(xs) + 1) * cell, mask.width), min((max(ys) + 1) * cell, mask.height)))
+    return sorted(boxes, key=lambda b: (b[1], b[0]))
+
+
 def check_look(orig, copy):
-    """Returns (findings, {page number: PNG with every changed pixel in red})."""
-    out, images = [], {}
+    """Returns (findings, {page number: PNG of the copy with the changes in red}, close-ups).
+
+    A close-up is (page number, PNG of the spot in the original, PNG of the same spot in the copy).
+    """
+    out, images, closeups = [], {}, []
     if len(orig) != len(copy):
         out.append(f"{len(orig)} pages became {len(copy)}")
     for i in range(min(len(orig), len(copy))):
@@ -103,16 +131,25 @@ def check_look(orig, copy):
             out.append(f"Page {i + 1} changed size")
             continue
         mask = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 30 else 0)
-        changed = mask.histogram()[255]
-        if not changed:
+        if not mask.getbbox():
             continue
-        faded = Image.blend(b, Image.new("RGB", b.size, "white"), 0.55)
-        marked = Image.composite(Image.new("RGB", b.size, (220, 0, 0)), faded, mask)
+        boxes = regions(mask)
+        # new ink turns red and stays readable, everything else fades, and a red pencil line goes around each spot
+        ink = ImageOps.colorize(b.convert("L"), (205, 0, 20), "white")
+        marked = Image.composite(ink, Image.blend(b, Image.new("RGB", b.size, "white"), 0.4), mask.filter(ImageFilter.MaxFilter(3)))
+        if len(boxes) <= 60:
+            pencil = ImageDraw.Draw(marked)
+            for x0, y0, x1, y1 in boxes:
+                pencil.rounded_rectangle((x0 - 6, y0 - 4, x1 + 6, y1 + 4), radius=14, outline=(205, 0, 20), width=3)
         buf = io.BytesIO()
         marked.save(buf, "PNG")
         images[i + 1] = buf.getvalue()
-        out.append(f"Page {i + 1} looks different: {changed:,} pixels changed")
-    return out, images
+        out.append(f"Page {i + 1} looks different in {len(boxes)} place{'s' * (len(boxes) > 1)}")
+        for box in boxes[:max(0, 6 - len(closeups))]:
+            x0, y0, x1, y1 = (v * 72 / DPI for v in box)
+            side = max(14, (270 - (x1 - x0)) / 2)  # enough around it to see what the change belongs to
+            closeups.append((i + 1, *(p.get_pixmap(dpi=220, clip=fitz.Rect(x0 - side, y0 - 10, x1 + side, y1 + 10) & p.rect).tobytes("png") for p in (orig[i], copy[i]))))
+    return out, images, closeups
 
 
 def compare(orig_bytes, copy_bytes):
@@ -121,17 +158,17 @@ def compare(orig_bytes, copy_bytes):
         inside_original = {hashlib.sha256(v).digest() for v in earlier_versions(orig_bytes)}
         old = [v for v in earlier_versions(copy_bytes) if hashlib.sha256(v).digest() not in inside_original]
         same = [v == orig_bytes for v in old]
-        look, images = check_look(orig, copy)
+        look, images, closeups = check_look(orig, copy)
         checks = {
-            "File": check_bytes(orig_bytes, copy_bytes),
-            "Dates and details": check_dates(orig, copy),
+            "Text": check_text(orig, copy),
+            "Appearance": look,
             "Earlier versions": [f"Version {i} is still inside the copy ({len(v):,} bytes)"
                                  + (", identical to the original" if same[i - 1] else "") for i, v in enumerate(old, 1)],
             "Fonts": check_fonts(orig, copy),
-            "Text": check_text(orig, copy),
-            "Appearance": look,
+            "Dates and details": check_dates(orig, copy),
+            "File": check_bytes(orig_bytes, copy_bytes),
         }
-    return {"edited": any(checks.values()), "checks": checks, "images": images, "earlier": old}
+    return {"edited": any(checks.values()), "checks": checks, "images": images, "closeups": closeups, "earlier": old}
 
 
 def main(args):

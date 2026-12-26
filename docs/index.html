@@ -6,32 +6,39 @@
 <link rel="stylesheet" href="style.css">
 </head><body><main class="page">
 <div class="top"><div><h1>PDF tamper check</h1>
-<p>Lay the original next to the copy you are unsure about. You get a list of what was changed, the changes marked in red pencil and, when the old version is still inside the file, that version back.</p>
+<p>Got an invoice, contract or certificate that looks off? Lay it next to the original. You see what was changed, circled in red, and often get the old version back from inside the file.</p>
 <p>Your files stay in this browser tab. Nothing is uploaded.</p>
-<div class="row"><button class="go" id="go" disabled>Compare</button><button class="plain" id="sample">Try the sample invoice</button></div><p id="say" role="status"></p></div>
-<div class="files"><label class="sheet"><b>Original</b><span id="n0">Choose a PDF or drop it here</span><input type="file" accept="application/pdf,.pdf" id="f0"></label>
+<div class="row"><button class="go" id="sample">Try a sample invoice</button><button class="go" id="go" disabled>Compare my files</button></div><p id="say" role="status"></p></div>
+<div class="files" id="files"><label class="sheet"><b>Original</b><span id="n0">Choose a PDF or drop it here</span><input type="file" accept="application/pdf,.pdf" id="f0"></label>
 <label class="sheet"><b>Suspect copy</b><span id="n1">Choose a PDF or drop it here</span><input type="file" accept="application/pdf,.pdf" id="f1"></label></div></div>
-<div id="out" hidden><section class="paper"><h2 id="verdict"></h2><div id="checks"></div><div class="row" id="old"></div></section><section class="paper" id="pages"></section></div>
+<section class="looks" id="looks"><h2>What it looks at</h2><ul><li><b>Text</b> Every line with new wording or a new amount</li><li><b>Appearance</b> Every spot that looks different, even on a scan</li><li><b>Earlier versions</b> Old copies that editors leave inside the file</li><li><b>Fonts</b> Letters typed in later rarely match the rest</li><li><b>Dates and details</b> When and with which program it was last saved</li><li><b>File</b> Whether both files are identical to the last byte</li></ul></section>
+<div id="out" hidden><section class="paper"><h2 id="verdict"></h2><p id="sum"></p><div id="spots"></div><div id="checks"></div><div class="row" id="old"></div></section><section class="paper" id="pages"></section></div>
 </main><footer>Built by <a href="https://harshit.saakura.dev">Harshit Chaurasia</a> with Python, PyMuPDF and Pillow, running in the browser through Pyodide. <a href="https://github.com/harshitrajchaurasia/pdf-tamper-check">Read the code</a></footer>
 <script type="module">
 const V='https://cdn.jsdelivr.net/pyodide/v0.29.0/full/', $=i=>document.getElementById(i), say=t=>$('say').textContent=t;
-const files=[null,null]; let py;
-async function load(){
-  if(py) return py;
-  say('Loading the checker, about 20 MB the first time...');
+const files=[null,null]; const calm=matchMedia('(prefers-reduced-motion:reduce)').matches; let py;
+// starts as soon as somebody looks interested, and only once
+const load=()=>py??=start().catch(e=>{py=null;throw e});
+async function start(){
   const {loadPyodide}=await import(V+'pyodide.mjs');
   const p=await loadPyodide({indexURL:V}); await p.loadPackage(['pymupdf','pillow']);
   p.FS.writeFile('tamper.py', await (await fetch('tamper.py')).text());
-  p.runPython('import sys; sys.path.insert(0, "."); import tamper'); return py=p;
+  p.runPython('import sys; sys.path.insert(0, "."); import tamper'); return p;
 }
-function take(i,file){ if(!file) return; files[i]=file; $('n'+i).textContent=file.name; $('go').disabled=!(files[0]&&files[1]); }
+function take(i,file){
+  if(!file) return; if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf') return say(file.name+' is not a PDF.');
+  files[i]=file; $('n'+i).textContent=file.name; $('go').disabled=!(files[0]&&files[1]); $('out').hidden=true; load().catch(()=>{});
+  say(files[0]&&files[1]?'Both files are here. Press Compare my files.':'Now add the '+(i?'original':'suspect copy')+'.');
+}
 [0,1].forEach(i=>{ $('f'+i).onchange=e=>take(i,e.target.files[0]); const d=$('f'+i).closest('label');
   d.ondragover=e=>{e.preventDefault();d.classList.add('over')}; d.ondragleave=()=>d.classList.remove('over');
   d.ondrop=e=>{e.preventDefault();d.classList.remove('over');take(i,e.dataTransfer.files[0])}; });
 async function run(){
-  $('go').disabled=$('sample').disabled=true; $('out').hidden=true;
-  try{
-    const p=await load(); say('Comparing...'); await new Promise(r=>setTimeout(r,30));
+  $('go').disabled=$('sample').disabled=true; $('out').hidden=true; $('files').classList.add('busy'); let p;
+  say('Getting the checker ready. The first time takes about 10 seconds.');
+  try{ p=await load(); }catch(e){ console.error(e); say('The checker could not load. Check your connection and try again.'); }
+  if(p) try{
+    say('Comparing...'); await new Promise(r=>setTimeout(r,30));
     for(let i=0;i<2;i++) p.globals.set('f'+i, p.toPy(new Uint8Array(await files[i].arrayBuffer())));
     const r=p.runPython(`
 report = tamper.compare(bytes(f0), bytes(f1))
@@ -40,23 +47,30 @@ with tamper.fitz.open(stream=bytes(f0), filetype="pdf") as doc:
 report`).toJs({dict_converter:Object.fromEntries});
     show(r); say('');
   }catch(e){ console.error(e); say('Could not read those files. Check that both are PDFs without a password.'); }
+  $('files').classList.remove('busy');
   $('go').disabled=$('sample').disabled=false;
 }
 function show(r){
-  $('verdict').className=r.edited?'hit':''; $('verdict').textContent=r.edited?'This copy was edited':'No edits found';
+  // a file that was only saved again has new dates or bytes, but nothing a reader would see
+  const seen=r.checks.Text.length||r.checks.Appearance.length, n=Object.values(r.checks).filter(f=>f.length).length;
+  $('verdict').className=seen?'hit':r.edited?'warn':''; $('verdict').textContent=seen?'This copy was edited':r.edited?'Saved again, same content':'No edits found';
+  $('sum').textContent=seen?(n===6?'All 6 checks':n+' of the 6 checks')+' found something.':r.edited?'The words and the look of every page match. Only what is listed below differs, which also happens when a program saves a file again.':'The two files are identical, down to the last byte.';
   $('checks').replaceChildren(...Object.entries(r.checks).map(([name,found])=>{
     const d=document.createElement('div'),h=document.createElement('h3'),s=document.createElement('small'); d.className='check'+(found.length?' hit':'');
     h.textContent=name; s.textContent=found.length?found.length+(found.length>1?' changes':' change'):'no change'; h.append(s); d.append(h);
     if(found.length){const u=document.createElement('ul'); found.slice(0,40).forEach(f=>{const l=document.createElement('li');l.textContent=f;u.append(l)}); if(found.length>40){const l=document.createElement('li');l.textContent='and '+(found.length-40)+' more';u.append(l)} d.append(u);} return d; }));
-  $('old').replaceChildren(...r.earlier.map((b,i)=>{const a=document.createElement('a');a.className='plain';a.textContent='Download recovered version'+(r.earlier.length>1?' '+(i+1):'');a.download='recovered-'+(i+1)+'.pdf';a.href=URL.createObjectURL(new Blob([b],{type:'application/pdf'}));return a;}));
+  $('old').replaceChildren(...r.earlier.map((b,i)=>{const a=document.createElement('a');a.className='plain';a.textContent='Save the older version found inside'+(r.earlier.length>1?' '+(i+1):'');a.download='older-version-'+(i+1)+'.pdf';a.href=URL.createObjectURL(new Blob([b],{type:'application/pdf'}));return a;}));
   const h=document.createElement('h2'), note=document.createElement('p'), list=x=>x instanceof Map?[...x]:Object.entries(x), before=new Map(list(r.before).map(([n,b])=>[+n,b]));
   const pic=(b,alt)=>{const i=new Image();i.alt=alt;i.src=URL.createObjectURL(new Blob([b],{type:'image/png'}));return i;};
-  const pages=list(r.images); h.textContent=pages.length?'Slide to compare':'The pages look the same'; note.textContent=pages.length?'The copy is faded so the red marks stand out.':'';
+  const pages=list(r.images); h.textContent=pages.length?'The whole page':'The pages look the same'; note.textContent=pages.length?'Drag the red line. Left is the original, right is the copy.':'Nothing to mark on any page.';
+  const close=r.closeups.map(([n,a,b])=>{ const f=document.createElement('div'); f.className='close'; f.append(...[['Original',a],['Copy',b]].map(([t,x])=>{const g=document.createElement('figure'),c=document.createElement('figcaption');c.textContent=t;g.append(c,pic(x,t+', page '+n+', close up'));return g;})); return f; });
+  $('spots').replaceChildren(...close);
   $('pages').replaceChildren(h,note,...pages.map(([n,b])=>{ const f=document.createElement('div'),s=document.createElement('div'),l=document.createElement('label'),g=document.createElement('input'); f.className='flip';
-    s.append(pic(before.get(+n),'Page '+n+' of the original'),pic(b,'Page '+n+' of the copy with changes in red')); Object.assign(g,{type:'range',min:0,max:100,value:35}); g.setAttribute('aria-label','Compare page '+n);
-    (g.oninput=()=>s.style.setProperty('--at',g.value+'%'))(); l.append('Original',g,'Copy'); f.append(s,l); return f; }));
-  $('out').hidden=false; $('out').scrollIntoView({behavior:'smooth',block:'nearest'});
+    s.append(pic(before.get(+n),'Page '+n+' of the original'),pic(b,'Page '+n+' of the copy with changes in red')); Object.assign(g,{type:'range',min:0,max:100,value:50}); g.setAttribute('aria-label','Compare page '+n);
+    (g.oninput=()=>s.style.setProperty('--at',g.value+'%'))(); l.append('Original',g,'Copy'); f.append(s,l);
+    const drag=e=>{ if(!e.buttons) return; const b=s.getBoundingClientRect(); g.value=100*(e.clientX-b.x)/b.width; g.oninput(); }; s.onpointerdown=e=>{s.setPointerCapture(e.pointerId);drag(e)}; s.onpointermove=drag; return f; }));
+  $('looks').hidden=true; $('out').hidden=false; $('out').scrollIntoView({behavior:calm?'auto':'smooth',block:'start'});
 }
-$('go').onclick=run;
+$('go').onclick=run; $('sample').onpointerenter=()=>load().catch(()=>{});
 $('sample').onclick=async()=>{ for(const [i,n] of ['sample-original.pdf','sample-edited.pdf'].entries()) take(i,new File([await (await fetch(n)).blob()],n)); run(); };
 </script></body></html>

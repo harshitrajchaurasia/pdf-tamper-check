@@ -11,9 +11,9 @@ button:disabled { opacity: .5; cursor: default; }
 body { min-height: 100vh; color: #fff; font: 400 1.05rem/1.55 'Public Sans', 'Segoe UI', sans-serif; background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 2.5rem 2.5rem, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 2.5rem 2.5rem, var(--mat); }
 h1, h2, h3, .sheet b { font-family: 'Zilla Slab', Georgia, serif; }
 a { color: inherit; } :focus-visible { outline: 3px solid #ffd54a; outline-offset: 3px; }
-.page { max-width: 1180px; margin: 0 auto; padding: clamp(1.6rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2.5rem) 2.5rem; }
+.page { max-width: 1180px; margin: 0 auto; padding: clamp(1.4rem, 4vw, 2.6rem) clamp(1rem, 4vw, 2.5rem) 2.5rem; }
 .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem 4rem; align-items: center; }
-h1 { font-size: clamp(2.6rem, 6.5vw, 4.6rem); font-weight: 700; line-height: .98; }
+h1 { font-size: clamp(2.6rem, 5.2vw, 3.9rem); font-weight: 700; line-height: .98; }
 .top p { max-width: 34rem; margin-top: 1rem; font-size: 1.12rem; }
 .files { display: flex; gap: 1.4rem; }
 .sheet { position: relative; display: flex; flex-direction: column; width: 13.5rem; aspect-ratio: 210 / 285; padding: 1.2rem 1.1rem; background: #fff; color: var(--ink); cursor: pointer; clip-path: polygon(0 0, calc(100% - 2.2rem) 0, 100% 2.2rem, 100% 100%, 0 100%); }
@@ -23,15 +23,21 @@ h1 { font-size: clamp(2.6rem, 6.5vw, 4.6rem); font-weight: 700; line-height: .98
 .sheet input { margin-top: auto; max-width: 100%; font-size: .95rem; color: transparent; } .sheet input::file-selector-button { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 2px solid var(--ink); padding: .4rem .8rem; cursor: pointer; }
 .row { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: center; margin-top: 1.5rem; }
 .go, .plain { padding: .75rem 1.5rem; border: 2px solid #fff; font-weight: 700; text-decoration: none; background: none; color: #fff; }
-.go { background: var(--red); border-color: var(--red); } .go:not(:disabled):hover { background: #9d0c24; } .plain:hover { background: #fff; color: var(--ink); }
-#out { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 2rem; margin-top: 2.6rem; align-items: start; }
+.go { background: var(--red); border-color: var(--red); } .go:disabled { background: none; border-color: #fff; } #say { min-height: 1.6em; } .go:not(:disabled):hover { background: #9d0c24; } .plain:hover { background: #fff; color: var(--ink); }
+#out { scroll-margin-top: 1rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 2rem; margin-top: 2.6rem; align-items: start; }
 .paper { background: #fff; color: var(--ink); padding: clamp(1.1rem, 3vw, 2rem); }
-#verdict { display: inline-block; margin: .3rem 0 1.2rem; padding: .35rem .9rem .25rem; border: 4px solid; border-radius: 5px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; line-height: 1.15; color: var(--pass); transform: rotate(-2.5deg); } #verdict.hit { color: var(--red); }
+#verdict { display: inline-block; margin: .3rem 0 1.2rem; padding: .35rem .9rem .25rem; border: 4px solid; border-radius: 5px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; line-height: 1.15; color: var(--pass); transform: rotate(-2.5deg); } #verdict.hit { color: var(--red); } #verdict.warn { color: #8a5a00; } #out:not([hidden]) #verdict { animation: stamp .35s .15s cubic-bezier(.3,0,.6,1) both; } @keyframes stamp { from { opacity: 0; transform: rotate(-9deg) scale(2.1); } 80% { opacity: 1; transform: rotate(-2.5deg) scale(.95); } }
+#sum { margin-bottom: 1rem; }
+/* a reading light passes over both sheets while the checker works */
+.busy .sheet::after { content: ""; position: absolute; inset: 0 0 auto; height: 4rem; background: linear-gradient(transparent, rgba(196,18,47,.28) 95%, var(--red)); animation: scan 1.5s ease-in-out infinite alternate; } @keyframes scan { from { transform: translateY(-4rem); } to { transform: translateY(19rem); } }
 .check { padding: .8rem 0; border-top: 1px solid var(--rule); } .check h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: 1.22rem; } .check small { font: 600 .98rem 'Public Sans', sans-serif; color: var(--pass); } .hit small { color: var(--red); }
 .check ul { margin: .3rem 0 0; padding-left: 1.1rem; color: var(--soft); overflow-wrap: anywhere; } .check li::marker { color: var(--red); }
 .paper .plain { border-color: var(--ink); color: var(--ink); } .paper .plain:hover { background: var(--ink); color: #fff; }
-#pages h2 { font-size: 1.6rem; } #pages > p { color: var(--soft); } .flip { margin-top: 1rem; } .flip div { position: relative; border: 1px solid var(--rule); --at: 50%; }
-.flip img { display: block; width: 100%; } .flip img + img { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--at)); }
+#pages h2 { font-size: 1.6rem; } 
+.looks { margin-top: 2.4rem; } .looks h2 { font-size: 1.5rem; } .looks ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .9rem 2.5rem; margin: .8rem 0 0; padding: 0; list-style: none; } .looks li { padding-top: .6rem; border-top: 2px solid rgba(255,255,255,.55); } .looks b { display: block; font-size: 1.1rem; }
+#spots { margin-bottom: 1.4rem; }
+.close { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: .8rem; } .close figure { margin: 0; } .close figcaption { font-weight: 600; } .close img { display: block; width: 100%; border: 1px solid var(--rule); } .close figure + figure img { border: 2px solid var(--red); } #pages > p { color: var(--soft); } .flip { margin-top: 1rem; } .flip div { position: relative; border: 1px solid var(--rule); --at: 50%; touch-action: pan-y; cursor: ew-resize; user-select: none; }
+.flip img { display: block; width: 100%; pointer-events: none; } .flip img + img { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--at)); }
 .flip div::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--at); width: 3px; margin-left: -1.5px; background: var(--red); }
 .flip label { display: grid; grid-template-columns: auto 1fr auto; gap: .8rem; align-items: center; margin-top: .6rem; font-weight: 600; } .flip input { width: 100%; accent-color: var(--red); height: 1.6rem; }
 footer { max-width: 1180px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2.5rem) 2.5rem; }

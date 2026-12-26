@@ -15,7 +15,7 @@ Compare an original PDF with a copy you are unsure about. It lists what was chan
 | Earlier versions | Old versions many editors leave inside the file, which can be saved as separate PDFs |
 | Fonts | Fonts that only exist in the copy, a common trace of typed-in text |
 | Text | Every line that changed, with old and new wording |
-| Appearance | Every pixel that differs, in red. This also catches edits to scanned pages |
+| Appearance | Every spot that looks different, circled in red. This also catches edits to scanned pages |
 
 ## Use it
 

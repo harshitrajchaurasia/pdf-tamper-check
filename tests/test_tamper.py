@@ -23,6 +23,12 @@ def test_edit_is_found_by_every_check():
     assert any("$1,940.00" in f and "$7,940.00" in f for f in report["checks"]["Text"])
 
 
+def test_each_changed_spot_gets_a_mark_and_a_closeup():
+    report = compare(ORIGINAL, EDITED)
+    assert report["checks"]["Appearance"] == ["Page 1 looks different in 2 places"]
+    assert [page for page, before, after in report["closeups"] if before != after] == [1, 1]
+
+
 def test_original_is_recovered_from_the_copy():
     assert compare(ORIGINAL, EDITED)["earlier"] == [ORIGINAL]
 
