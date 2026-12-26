@@ -45,5 +45,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2.5rem) 
 @media (max-width: 460px) { .sheet { padding: .9rem .8rem; } .sheet b { font-size: 1.2rem; } }
 
 /* link back to the portfolio, top of the page */
-.back{display:inline-block;margin:0 0 .8rem;font-size:.85rem;color:inherit;opacity:.72;text-decoration:none;justify-self:start;align-self:start}
-.back:hover,.back:focus-visible{opacity:1;text-decoration:underline}
+.back{display:inline-flex;flex-wrap:wrap;gap:.4rem 1.25rem;margin:0 0 .8rem;font-size:.85rem;justify-self:start;align-self:start}
+.back a{display:inline-flex;align-items:center;gap:.42em;color:inherit;opacity:.72;text-decoration:none}
+.back a:hover,.back a:focus-visible{opacity:1;text-decoration:underline}
+.back svg{width:1.05em;height:1.05em;flex:none}
