@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF tamper check</title><meta name="description" content="Compare an original PDF with a suspect copy and see every sign of editing. Runs in your browser, nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23b42318'/><path d='M10 7h9l4 4v14H10z' fill='white'/><path d='m13 18 3 3 5-6' stroke='%23b42318' stroke-width='2' fill='none'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+:root{--c:#b42318}
+.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem;margin-top:1.6rem}
+.drop{display:block;cursor:pointer;border-style:dashed}.drop:hover,.drop.over{border-color:var(--c)}
+.drop b{display:block;font-size:1.1rem}.drop span{color:var(--ink-2)}.drop input{margin-top:.7rem;max-width:100%;font:inherit;font-size:.95rem;color:transparent}.drop input::file-selector-button{color:var(--ink)}
+#out{margin-top:2rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem;align-items:start}
+@media(max-width:820px){#out{grid-template-columns:minmax(0,1fr)}}
+.check{padding:.9rem 0;border-top:1px solid var(--line)}.check:first-of-type{border-top:0}
+.check h3{display:flex;justify-content:space-between;gap:1rem}.check h3 small{font:600 .9rem 'Instrument Sans',sans-serif;color:var(--ok)}.check.hit h3 small{color:var(--bad)}
+.check ul{margin:.4rem 0 0;padding-left:1.1rem;color:var(--ink-2);font-size:.97rem;overflow-wrap:anywhere}
+#pages img{width:100%;border:1px solid var(--line);border-radius:12px;margin-top:.8rem;background:#fff}
+</style></head><body><main class="page">
+<h1>PDF tamper check</h1>
+<p class="lead">Give it the original and the copy you are unsure about. It lists what was changed, marks the changes in red and, when the old version is still inside the file, gets it back for you.</p>
+<p>Your files stay in this browser tab. Nothing is uploaded.</p>
+<div class="files">
+<label class="panel drop"><b>Original PDF</b><span id="n0">Choose a file or drop it here</span><br><input type="file" accept="application/pdf,.pdf" id="f0"></label>
+<label class="panel drop"><b>Suspect copy</b><span id="n1">Choose a file or drop it here</span><br><input type="file" accept="application/pdf,.pdf" id="f1"></label></div>
+<div class="row"><button class="main" id="go" disabled>Compare</button><button id="sample">Try the sample invoice</button><span id="say" role="status"></span></div>
+<div id="out" hidden><section class="panel"><h2 id="verdict"></h2><div id="checks"></div><div class="row" id="old"></div></section><section class="panel" id="pages"></section></div>
+</main><footer>Built by <a href="https://harshit.saakura.dev">Harshit Chaurasia</a> with Python, PyMuPDF and Pillow, running in the browser through Pyodide. <a href="https://github.com/harshitrajchaurasia/pdf-tamper-check">Read the code</a></footer>
+<script type="module">
+const V='https://cdn.jsdelivr.net/pyodide/v0.29.0/full/', $=i=>document.getElementById(i), say=t=>$('say').textContent=t;
+const files=[null,null]; let py;
+async function load(){
+  if(py) return py;
+  say('Loading the checker, about 20 MB the first time...');
+  const {loadPyodide}=await import(V+'pyodide.mjs');
+  const p=await loadPyodide({indexURL:V}); await p.loadPackage(['pymupdf','pillow']);
+  p.FS.writeFile('tamper.py', await (await fetch('tamper.py')).text());
+  p.runPython('import sys; sys.path.insert(0, "."); import tamper'); return py=p;
+}
+function take(i,file){ if(!file) return; files[i]=file; $('n'+i).textContent=file.name; $('go').disabled=!(files[0]&&files[1]); }
+[0,1].forEach(i=>{ $('f'+i).onchange=e=>take(i,e.target.files[0]); const d=$('f'+i).closest('label');
+  d.ondragover=e=>{e.preventDefault();d.classList.add('over')}; d.ondragleave=()=>d.classList.remove('over');
+  d.ondrop=e=>{e.preventDefault();d.classList.remove('over');take(i,e.dataTransfer.files[0])}; });
+async function run(){
+  $('go').disabled=$('sample').disabled=true; $('out').hidden=true;
+  try{
+    const p=await load(); say('Comparing...'); await new Promise(r=>setTimeout(r,30));
+    for(let i=0;i<2;i++) p.globals.set('f'+i, p.toPy(new Uint8Array(await files[i].arrayBuffer())));
+    const r=p.runPython('tamper.compare(bytes(f0), bytes(f1))').toJs({dict_converter:Object.fromEntries});
+    show(r); say('');
+  }catch(e){ console.error(e); say('Could not read those files. Check that both are PDFs without a password.'); }
+  $('go').disabled=$('sample').disabled=false;
+}
+function show(r){
+  $('verdict').textContent=r.edited?'This copy was edited':'No edits found';
+  $('checks').replaceChildren(...Object.entries(r.checks).map(([name,found])=>{
+    const d=document.createElement('div'),h=document.createElement('h3'),s=document.createElement('small'); d.className='check'+(found.length?' hit':'');
+    h.textContent=name; s.textContent=found.length?found.length+(found.length>1?' changes':' change'):'no change'; h.append(s); d.append(h);
+    if(found.length){const u=document.createElement('ul'); found.slice(0,40).forEach(f=>{const l=document.createElement('li');l.textContent=f;u.append(l)}); if(found.length>40){const l=document.createElement('li');l.textContent='and '+(found.length-40)+' more';u.append(l)} d.append(u);} return d; }));
+  $('old').replaceChildren(...r.earlier.map((b,i)=>{const a=document.createElement('a');a.className='btn';a.textContent='Download recovered version'+(r.earlier.length>1?' '+(i+1):'');a.download='recovered-'+(i+1)+'.pdf';a.href=URL.createObjectURL(new Blob([b],{type:'application/pdf'}));return a;}));
+  const h=document.createElement('h2'); h.textContent=r.images.size||Object.keys(r.images).length?'What changed, in red':'The pages look the same';
+  const im=r.images instanceof Map?[...r.images]:Object.entries(r.images);
+  $('pages').replaceChildren(h,...im.map(([n,b])=>{const i=new Image();i.alt='Page '+n+' with changes in red';i.src=URL.createObjectURL(new Blob([b],{type:'image/png'}));return i;}));
+  $('out').hidden=false; $('out').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+$('go').onclick=run;
+$('sample').onclick=async()=>{ for(const [i,n] of ['sample-original.pdf','sample-edited.pdf'].entries()) take(i,new File([await (await fetch(n)).blob()],n)); run(); };
+</script></body></html>

@@ -1,0 +1,25 @@
+:root { --bg:#fafafd; --surface:#fff; --ink:#16163a; --ink-2:#4b4e6d; --line:#e3e4ef; --c:#2563eb; --ok:#0f766e; --warn:#a16207; --bad:#b42318; --on-c:#fff; color-scheme:light; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:var(--ink); font:400 1.05rem/1.6 'Instrument Sans','Segoe UI',system-ui,sans-serif; }
+h1,h2,h3 { font-family:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif; line-height:1.1; margin:0; }
+h1 { font-size:clamp(2.2rem,6vw,3.4rem); font-weight:800; letter-spacing:-.04em; }
+h2 { font-size:1.5rem; font-weight:800; letter-spacing:-.025em; }
+h3 { font-size:1.1rem; }
+p { margin:.6rem 0 0; color:var(--ink-2); }
+a { color:var(--c); text-underline-offset:3px; }
+.page { max-width:1160px; margin:0 auto; padding:clamp(1.5rem,5vw,3.5rem) clamp(1rem,4vw,2.5rem) 3rem; }
+.lead { font-size:1.15rem; max-width:44rem; }
+.panel { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:1.2rem 1.3rem; }
+button,.btn { font:inherit; font-weight:600; line-height:1.2; border-radius:999px; padding:.65rem 1.2rem; border:2px solid var(--ink); background:transparent; color:var(--ink); cursor:pointer; text-decoration:none; display:inline-block; }
+button:hover,.btn:hover { background:var(--ink); color:var(--bg); }
+button.main { background:var(--c); border-color:var(--c); color:var(--on-c); }
+button.main:hover { filter:brightness(1.1); }
+button:disabled { opacity:.45; cursor:default; }
+button.chip { border:1px solid var(--line); background:var(--surface); font-weight:500; font-size:.92rem; padding:.45rem .85rem; }
+button.chip:hover { border-color:var(--c); color:var(--c); background:var(--surface); }
+:focus-visible { outline:3px solid var(--c); outline-offset:2px; }
+input[type=text],textarea { width:100%; font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:.75rem .95rem; }
+.row { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin-top:1rem; }
+footer { max-width:1160px; margin:0 auto; padding:1.4rem clamp(1rem,4vw,2.5rem) 2.5rem; border-top:1px solid var(--line); color:var(--ink-2); font-size:.95rem; }
+@media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }

@@ -1,0 +1,158 @@
+"""Compare an original PDF with a suspect copy and report every sign of editing.
+
+Usage: python tamper.py original.pdf suspect.pdf [output_folder]
+Exit code: 0 = no edits found, 1 = edited. Difference images and any recovered
+earlier versions are written to the output folder (default: tamper_out).
+"""
+import hashlib
+import io
+import re
+import sys
+from pathlib import Path
+
+import fitz  # PyMuPDF
+from PIL import Image, ImageChops
+
+
+def check_bytes(a, b):
+    if hashlib.sha256(a).digest() == hashlib.sha256(b).digest():
+        return []
+    return [f"The files are not the same: {len(a):,} bytes against {len(b):,}"]
+
+
+LABELS = {"creationDate": "Date made", "modDate": "Date last changed", "producer": "Saved with", "creator": "Made with"}
+
+
+def readable(value):
+    """PDF dates look like D:20260314100000Z."""
+    m = re.match(r"D:(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)", value or "")
+    return "{}-{}-{} {}:{}".format(*m.groups()) if m else value or "empty"
+
+
+def check_dates(orig, copy):
+    out = []
+    for key in sorted(set(orig.metadata) | set(copy.metadata)):
+        a, b = orig.metadata.get(key), copy.metadata.get(key)
+        if (a or "") != (b or ""):
+            out.append(f"{LABELS.get(key, key.capitalize())}: {readable(a)} is now {readable(b)}")
+    return out
+
+
+def earlier_versions(data):
+    """Many editors append their changes and leave the old file inside. Each version ends with %%EOF."""
+    ends = [m.end() for m in re.finditer(rb"%%EOF\r?\n?", data)]
+    found = []
+    for end in ends[:-1]:
+        try:  # some files carry a stray marker that is not a complete version
+            with fitz.open(stream=data[:end], filetype="pdf") as doc:
+                if len(doc) and not doc.is_repaired:
+                    found.append(data[:end])
+        except Exception:
+            pass
+    return found
+
+
+def fonts(doc):
+    return {f[3] for page in doc for f in page.get_fonts()}
+
+
+def check_fonts(orig, copy):
+    a, b = fonts(orig), fonts(copy)
+    return ([f"New font {f}: some text was typed in later" for f in sorted(b - a)]
+            + [f"Font {f} is gone" for f in sorted(a - b)])
+
+
+def lines(doc):
+    """{(page, height on the page): text}. Text at the same height reads as one line, so a price keeps its label."""
+    out = {}
+    for number, page in enumerate(doc, 1):
+        spans = [s for b in page.get_text("dict")["blocks"] for line in b.get("lines", []) for s in line["spans"] if s["text"].strip()]
+        for s in sorted(spans, key=lambda s: s["origin"][0]):
+            out.setdefault((number, round(s["origin"][1])), []).append(s["text"].strip())
+    return {key: " ".join(parts) for key, parts in out.items()}
+
+
+def check_text(orig, copy):
+    a, b, out = lines(orig), lines(copy), []
+    for key in sorted(set(a) | set(b)):
+        old, new = a.get(key), b.get(key)
+        if old == new:
+            continue
+        if old and new:
+            out.append(f'Page {key[0]}: "{old}" became "{new}"')
+        elif old:
+            out.append(f'Page {key[0]}: "{old}" was removed')
+        else:
+            out.append(f'Page {key[0]}: "{new}" was added')
+    return out
+
+
+def picture(page):
+    pix = page.get_pixmap(dpi=130)
+    return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+
+
+def check_look(orig, copy):
+    """Returns (findings, {page number: PNG with every changed pixel in red})."""
+    out, images = [], {}
+    if len(orig) != len(copy):
+        out.append(f"{len(orig)} pages became {len(copy)}")
+    for i in range(min(len(orig), len(copy))):
+        a, b = picture(orig[i]), picture(copy[i])
+        if a.size != b.size:
+            out.append(f"Page {i + 1} changed size")
+            continue
+        mask = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 30 else 0)
+        changed = mask.histogram()[255]
+        if not changed:
+            continue
+        faded = Image.blend(b, Image.new("RGB", b.size, "white"), 0.55)
+        marked = Image.composite(Image.new("RGB", b.size, (220, 0, 0)), faded, mask)
+        buf = io.BytesIO()
+        marked.save(buf, "PNG")
+        images[i + 1] = buf.getvalue()
+        out.append(f"Page {i + 1} looks different: {changed:,} pixels changed")
+    return out, images
+
+
+def compare(orig_bytes, copy_bytes):
+    with fitz.open(stream=orig_bytes, filetype="pdf") as orig, fitz.open(stream=copy_bytes, filetype="pdf") as copy:
+        # a version that is also in the original is that file's own history, not an edit
+        inside_original = {hashlib.sha256(v).digest() for v in earlier_versions(orig_bytes)}
+        old = [v for v in earlier_versions(copy_bytes) if hashlib.sha256(v).digest() not in inside_original]
+        same = [v == orig_bytes for v in old]
+        look, images = check_look(orig, copy)
+        checks = {
+            "File": check_bytes(orig_bytes, copy_bytes),
+            "Dates and details": check_dates(orig, copy),
+            "Earlier versions": [f"Version {i} is still inside the copy ({len(v):,} bytes)"
+                                 + (", identical to the original" if same[i - 1] else "") for i, v in enumerate(old, 1)],
+            "Fonts": check_fonts(orig, copy),
+            "Text": check_text(orig, copy),
+            "Appearance": look,
+        }
+    return {"edited": any(checks.values()), "checks": checks, "images": images, "earlier": old}
+
+
+def main(args):
+    if len(args) not in (2, 3):
+        sys.exit(__doc__)
+    report = compare(Path(args[0]).read_bytes(), Path(args[1]).read_bytes())
+    for name, findings in report["checks"].items():
+        print(f"\n{name}")
+        for f in findings or ["no change"]:
+            print("  " + f)
+    if report["images"] or report["earlier"]:
+        out = Path(args[2] if len(args) == 3 else "tamper_out")
+        out.mkdir(parents=True, exist_ok=True)
+        for page, png in report["images"].items():
+            (out / f"changes_page{page}.png").write_bytes(png)
+        for i, data in enumerate(report["earlier"], 1):
+            (out / f"earlier_version{i}.pdf").write_bytes(data)
+        print(f"\nImages and recovered versions are in {out}")
+    print("\nRESULT:", "edited" if report["edited"] else "no edits found")
+    return int(report["edited"])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
