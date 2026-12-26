@@ -13,7 +13,73 @@
 <label class="sheet"><b>Suspect copy</b><span id="n1">Choose a PDF or drop it here</span><input type="file" accept="application/pdf,.pdf" id="f1"></label></div></div>
 <section class="looks" id="looks"><h2>What it looks at</h2><ul><li><b>Text</b> Every line with new wording or a new amount</li><li><b>Appearance</b> Every spot that looks different, even on a scan</li><li><b>Earlier versions</b> Old copies that editors leave inside the file</li><li><b>Fonts</b> Letters typed in later rarely match the rest</li><li><b>Dates and details</b> When and with which program it was last saved</li><li><b>File</b> Whether both files are identical to the last byte</li></ul></section>
 <div id="out" hidden><section class="paper"><h2 id="verdict"></h2><p id="sum"></p><div id="spots"></div><div id="checks"></div><div class="row" id="old"></div></section><section class="paper" id="pages"></section></div>
-</main><footer>Built by <a href="https://harshit.saakura.dev">Harshit Chaurasia</a> with Python, PyMuPDF and Pillow, running in the browser through Pyodide. <a href="https://github.com/harshitrajchaurasia/pdf-tamper-check">Read the code</a></footer>
+</main>
+<div class="story">
+<section class="how" id="how" aria-labelledby="how-h"><div class="wrap">
+  <h2 id="how-h">One digit, two places</h2>
+  <p class="sub">The sample invoice was changed in two spots. Both are easy to read past. This is what the six checks found, in 0.4 seconds.</p>
+  <div class="exhibit">
+    <article class="inv" aria-label="The edited sample invoice">
+      <p class="inv-h">INVOICE</p><p class="inv-co">Bluebird Studio (sample company)</p>
+      <i class="ln"></i><i class="ln s"></i><i class="ln"></i>
+      <p class="inv-row">Total due <span class="mark" style="--d:0"><del>$1,940.00</del> <ins>$7,940.00</ins></span></p>
+      <p class="inv-row">Pay to account <span class="mark" style="--d:1"><del>0000 1111</del> <ins>0000 9999</ins></span></p>
+      <i class="ln s"></i>
+    </article>
+    <ol class="notes">
+      <li style="--d:0"><b>Text</b> &ldquo;Total due $1,940.00&rdquo; became &ldquo;Total due $7,940.00&rdquo;, and the account number changed.</li>
+      <li style="--d:1"><b>Appearance</b> The page looks different in 2 places, circled in red.</li>
+      <li style="--d:2"><b>Earlier versions</b> The untouched original is still inside the copy, 3,643 bytes, and you can save it.</li>
+      <li style="--d:3"><b>Fonts</b> Times-Bold appears only in the copy: the new numbers were typed in.</li>
+      <li style="--d:4"><b>Dates and details</b> Last changed 2026-03-14 10:00, now 2026-04-02 18:15.</li>
+      <li style="--d:5"><b>File</b> 3,643 bytes against 7,728.</li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="proof" id="proof" aria-labelledby="proof-h"><div class="wrap">
+  <h2 id="proof-h">What each kind of change leaves behind</h2>
+  <p class="sub">I ran the checker on four versions of the sample. No single check catches everything, which is why it runs six.</p>
+  <div class="grid-wrap"><table class="grid">
+    <thead><tr><th scope="col"><span class="sr">Situation</span></th><th scope="col">Text</th><th scope="col">Appear&shy;ance</th><th scope="col">Earlier versions</th><th scope="col">Fonts</th><th scope="col">Dates</th><th scope="col">File</th></tr></thead>
+    <tbody><tr><th scope="row">Edited in a PDF editor<small>the sample invoice</small></th><td class="y" data-l="Text"><span data-l="Text">Found</span></td><td class="y" data-l="Appearance"><span data-l="Appearance">Found</span></td><td class="y" data-l="Earlier versions"><span data-l="Earlier versions">Found</span></td><td class="y" data-l="Fonts"><span data-l="Fonts">Found</span></td><td class="y" data-l="Dates"><span data-l="Dates">Found</span></td><td class="y" data-l="File"><span data-l="File">Found</span></td></tr><tr><th scope="row">Edited, then saved as a fresh file<small>no older version left inside</small></th><td class="y" data-l="Text"><span data-l="Text">Found</span></td><td class="y" data-l="Appearance"><span data-l="Appearance">Found</span></td><td class="n" data-l="Earlier versions"><span>Nothing</span></td><td class="y" data-l="Fonts"><span data-l="Fonts">Found</span></td><td class="y" data-l="Dates"><span data-l="Dates">Found</span></td><td class="y" data-l="File"><span data-l="File">Found</span></td></tr><tr><th scope="row">Both are scans<small>no text, only pictures of pages</small></th><td class="n" data-l="Text"><span>Nothing</span></td><td class="y" data-l="Appearance"><span data-l="Appearance">Found</span></td><td class="n" data-l="Earlier versions"><span>Nothing</span></td><td class="n" data-l="Fonts"><span>Nothing</span></td><td class="n" data-l="Dates"><span>Nothing</span></td><td class="y" data-l="File"><span data-l="File">Found</span></td></tr><tr><th scope="row">Only saved again<small>not edited at all</small></th><td class="n" data-l="Text"><span>Nothing</span></td><td class="n" data-l="Appearance"><span>Nothing</span></td><td class="n" data-l="Earlier versions"><span>Nothing</span></td><td class="n" data-l="Fonts"><span>Nothing</span></td><td class="n" data-l="Dates"><span>Nothing</span></td><td class="y" data-l="File"><span data-l="File">Found</span></td></tr></tbody>
+  </table></div>
+  <p class="fine">The last row matters as much as the first. A file that was only saved again gets new bytes, so it is not identical, but the page says <b>Saved again, same content</b> instead of crying fraud. Two scans have no text to compare, so only the picture check speaks, and it still finds the same 2 places.</p>
+</div></section>
+
+<section class="why" id="why" aria-labelledby="why-h"><div class="wrap">
+  <h2 id="why-h">Why not just look, or use a website?</h2>
+  <ul class="cases">
+    <li class="sheet-s"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="26" cy="28" r="15" fill="#fff" stroke="#1c2a26" stroke-width="4"/><path d="M37 39l14 14" stroke="#1c2a26" stroke-width="6" stroke-linecap="round"/><text x="26" y="34" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="17" fill="#c4122f">7</text></svg>
+      <h3>Eyes read past one digit</h3><p>$1,940 and $7,940 look alike at a glance, and nobody rereads an account number they have paid before.</p></li>
+    <li class="sheet-s"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 8h26l10 10v38H14z" fill="#fff" stroke="#1c2a26" stroke-width="3.5" stroke-linejoin="round"/><path d="M32 46V26m-8 8 8-8 8 8" fill="none" stroke="#c4122f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h3>Websites want the file</h3><p>An online checker needs your contract on its server. Here Python runs inside the browser tab, so the files never leave it.</p></li>
+    <li class="sheet-s"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="14" width="44" height="38" rx="3" fill="#fff" stroke="#1c2a26" stroke-width="3.5"/><path d="M10 24h44" stroke="#1c2a26" stroke-width="3.5"/><path d="M18 8v10M46 8v10" stroke="#1c2a26" stroke-width="4" stroke-linecap="round"/><path d="M22 36l20 8M42 36l-20 8" stroke="#c4122f" stroke-width="4" stroke-linecap="round"/></svg>
+      <h3>Dates alone cry wolf</h3><p>Saving a file again changes its dates without changing a word. It answers with what a reader would see first: the text and the look.</p></li>
+  </ul>
+</div></section>
+
+<section class="yours" id="yours" aria-labelledby="yours-h"><div class="wrap">
+  <h2 id="yours-h">Check files in bulk</h2>
+  <p class="sub">The page runs the same <code>tamper.py</code> you can run on your own computer. It exits with 1 when the text or the look changed and 2 when a file was only saved again, so it fits into scripts and inboxes.</p>
+  <form class="cfg" id="cfg" autocomplete="off"><label>Original<input id="c-a" value="invoice-original.pdf"></label><label>Copy to check<input id="c-b" value="invoice-received.pdf"></label></form>
+  <ol class="steps">
+    <li><span>Get it</span><pre><code id="s1">git clone https://github.com/harshitrajchaurasia/pdf-tamper-check
+cd pdf-tamper-check
+pip install -r requirements.txt</code></pre><button type="button" class="copy" data-for="s1">Copy</button></li>
+    <li><span>Check one pair</span><pre><code id="s2"></code></pre><button type="button" class="copy" data-for="s2">Copy</button></li>
+    <li><span>Or act on it in a script</span><pre><code id="s3"></code></pre><button type="button" class="copy" data-for="s3">Copy</button></li>
+  </ol>
+  <p class="fine">Difference pictures and any recovered versions land in <code>tamper_out</code>.</p>
+</div></section>
+
+<section class="end" id="contact" aria-labelledby="end-h"><div class="wrap">
+  <h2 id="end-h">Rather have it built for you?</h2>
+  <p>I build document checks and automation for teams, like this one wired into the inbox where your invoices arrive.</p>
+  <a class="go" href="https://harshit.saakura.dev">See my work</a>
+</div></section>
+</div>
+<footer>Built by <a href="https://harshit.saakura.dev">Harshit Chaurasia</a> with Python, PyMuPDF and Pillow, running in the browser through Pyodide. <a href="https://github.com/harshitrajchaurasia/pdf-tamper-check">Read the code</a></footer>
 <script type="module">
 const V='https://cdn.jsdelivr.net/pyodide/v0.29.0/full/', $=i=>document.getElementById(i), say=t=>$('say').textContent=t;
 const files=[null,null]; const calm=matchMedia('(prefers-reduced-motion:reduce)').matches; let py;
@@ -52,7 +118,7 @@ report`).toJs({dict_converter:Object.fromEntries});
 }
 function show(r){
   // a file that was only saved again has new dates or bytes, but nothing a reader would see
-  const seen=r.checks.Text.length||r.checks.Appearance.length, n=Object.values(r.checks).filter(f=>f.length).length;
+  const seen=r.seen, n=Object.values(r.checks).filter(f=>f.length).length;
   $('verdict').className=seen?'hit':r.edited?'warn':''; $('verdict').textContent=seen?'This copy was edited':r.edited?'Saved again, same content':'No edits found';
   $('sum').textContent=seen?(n===6?'All 6 checks':n+' of the 6 checks')+' found something.':r.edited?'The words and the look of every page match. Only what is listed below differs, which also happens when a program saves a file again.':'The two files are identical, down to the last byte.';
   $('checks').replaceChildren(...Object.entries(r.checks).map(([name,found])=>{
@@ -73,4 +139,18 @@ function show(r){
 }
 $('go').onclick=run; $('sample').onpointerenter=()=>load().catch(()=>{});
 $('sample').onclick=async()=>{ for(const [i,n] of ['sample-original.pdf','sample-edited.pdf'].entries()) take(i,new File([await (await fetch(n)).blob()],n)); run(); };
-</script></body></html>
+</script>
+<script>
+// the story below the checker: marks are drawn as each part scrolls into view; the command builder quotes file names
+document.documentElement.classList.add('js');
+const seen=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); seen.unobserve(e.target); } }),{threshold:.25});
+document.querySelectorAll('.story section').forEach(s=>seen.observe(s));
+{ const q=t=>/^[\w./~-]+$/.test(t)?t:'"'+t.replace(/(["$`])/g,'\\$1')+'"', v=id=>document.getElementById(id).value.trim()||id;
+  const write=()=>{ const a=q(v('c-a')), b=q(v('c-b'));
+    document.getElementById('s2').textContent=`python tamper.py ${a} ${b}`;
+    document.getElementById('s3').textContent=`python tamper.py ${a} ${b} > report.txt\nif [ $? -eq 1 ]; then echo "Edited: see report.txt"; fi`; };
+  const f=document.getElementById('cfg'); f.addEventListener('input',write); f.addEventListener('submit',e=>e.preventDefault()); write();
+  document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{ const c=document.getElementById(b.dataset.for);
+    try{ await navigator.clipboard.writeText(c.textContent); b.textContent='Copied'; }catch{ getSelection().selectAllChildren(c); b.textContent='Selected'; } setTimeout(()=>b.textContent='Copy',1600); })); }
+</script>
+</body></html>

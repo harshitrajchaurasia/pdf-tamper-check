@@ -1,7 +1,8 @@
 """Compare an original PDF with a suspect copy and report every sign of editing.
 
 Usage: python tamper.py original.pdf suspect.pdf [output_folder]
-Exit code: 0 = no edits found, 1 = edited. Difference images and any recovered
+Exit code: 0 = identical, 1 = edited (the text or the look changed),
+2 = saved again with the same content (only dates, fonts or bytes differ). Difference images and any recovered
 earlier versions are written to the output folder (default: tamper_out).
 """
 import hashlib
@@ -168,7 +169,9 @@ def compare(orig_bytes, copy_bytes):
             "Dates and details": check_dates(orig, copy),
             "File": check_bytes(orig_bytes, copy_bytes),
         }
-    return {"edited": any(checks.values()), "checks": checks, "images": images, "closeups": closeups, "earlier": old}
+    # a file that was only saved again gets new dates or bytes, but nothing a reader would see
+    seen = bool(checks["Text"] or checks["Appearance"])
+    return {"edited": any(checks.values()), "seen": seen, "checks": checks, "images": images, "closeups": closeups, "earlier": old}
 
 
 def main(args):
@@ -187,8 +190,8 @@ def main(args):
         for i, data in enumerate(report["earlier"], 1):
             (out / f"earlier_version{i}.pdf").write_bytes(data)
         print(f"\nImages and recovered versions are in {out}")
-    print("\nRESULT:", "edited" if report["edited"] else "no edits found")
-    return int(report["edited"])
+    print("\nRESULT:", "edited" if report["seen"] else "saved again, same content" if report["edited"] else "no edits found")
+    return 1 if report["seen"] else 2 if report["edited"] else 0
 
 
 if __name__ == "__main__":
