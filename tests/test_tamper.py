@@ -43,3 +43,11 @@ def test_full_rewrite_still_shows_the_text_change():
 
 def test_web_page_uses_the_same_checker():
     assert (ROOT / "docs/tamper.py").read_text() == (ROOT / "tamper.py").read_text()
+
+
+def test_saving_again_is_not_called_an_edit():
+    """Another program saving the original changes its bytes and dates, not what a reader sees."""
+    saved = fitz.open(stream=ORIGINAL, filetype="pdf").tobytes(garbage=4, deflate=True)
+    report = compare(ORIGINAL, saved)
+    assert report["edited"] and not report["seen"]
+    assert compare(ORIGINAL, EDITED)["seen"] and not compare(ORIGINAL, ORIGINAL)["seen"]
