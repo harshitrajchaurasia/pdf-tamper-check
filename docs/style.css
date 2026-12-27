@@ -110,7 +110,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2.5rem) 
 .js .story .mark::after { clip-path: inset(0 100% 0 0); transition: clip-path .55s ease-in-out calc(.3s + var(--d) * .5s); }
 .js .story .mark ins { opacity: 0; transition: opacity .3s calc(.15s + var(--d) * .5s); }
 .js .story .in .mark::after { clip-path: inset(0 0 0 0); } .js .story .in .mark ins { opacity: 1; }
-.js .story .notes li { opacity: 0; transform: translateX(1.2rem); transition: opacity .4s calc(.9s + var(--d) * .14s), transform .5s calc(.9s + var(--d) * .14s); }
+.js .story .notes li { opacity: 0; transform: translateY(.8rem); transition: opacity .4s calc(.9s + var(--d) * .14s), transform .5s calc(.9s + var(--d) * .14s); }
 .js .story .in .notes li { opacity: 1; transform: none; }
 .js .story .grid .y span { opacity: 0; transform: scale(1.8) rotate(-6deg); transition: opacity .2s, transform .3s cubic-bezier(.3,1.5,.5,1); }
 .js .story .in .grid .y span { opacity: 1; transform: rotate(-6deg); }
@@ -125,3 +125,11 @@ footer { max-width: 1180px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2.5rem) 
   .grid tbody th, .grid td { display: block; padding: 0; border: 0; text-align: left; } .grid td.n { display: none; }
   .grid td.y { display: inline-block; margin: .5rem .4rem 0 0; } .grid td.y span { font-size: 0; } .grid td.y span::before { content: attr(data-l); font-size: .78rem; }
 }
+
+/* the project's icon in front of the title: drops in once, tilts on hover */
+.appicon { display: inline-block; width: .9em; height: .9em; margin-right: .26em; vertical-align: -.12em; border-radius: 22%;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .3), 0 10px 22px -10px rgb(0 0 0 / .55);
+  animation: appicon-in .7s cubic-bezier(.3, 1.5, .5, 1) both; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+h1:hover .appicon { transform: rotate(-6deg) scale(1.06); }
+@keyframes appicon-in { from { opacity: 0; transform: translateY(-.25em) rotate(-12deg) scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .appicon { animation: none; transition: none; } }
